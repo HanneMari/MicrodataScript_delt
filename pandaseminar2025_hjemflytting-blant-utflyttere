@@ -1,0 +1,204 @@
+//analyse om trender i hjemflytting blant utflyttede nordlendinger i aldersgruppen 18-50 år. 
+
+//oppretter kobling til databasen og datasett
+require no.ssb.fdb:46 as ds
+create-dataset totalpop
+
+//Definerer populasjonen jeg vil følge over tid. Personer som flytter fra Nordland til et annet fylke mellom 1.1.2015 og 1.1.2016, målt med folkeregistrert adresse. Avgrenser til personer 18-50 år per 1.1.2015, personer med bosted Nordland året de fylte 16 år, og ekskluderer personer som har status utvandret eller død per 1.1.2025. 
+
+//legger til bosted 2015 og beholder hvis fylke er Nordland, ekskluderer Tjeldsund kommune som overført til Troms fylke i 2020 (behandler Tjeldsund som ikke del av Nordland gjennom hele analysen)
+import ds/BEFOLKNING_KOMMNR_FORMELL 2015-01-01 as bosted2015
+generate fylke2015 = substr(bosted2015, 1, 2)
+generate kommnr15 = substr(bosted2015,1,4)
+tabulate fylke2015
+keep if fylke2015 == '18' 
+drop if kommnr15 == '1852'
+destring fylke2015
+define-labels fylkeslabel2015 18 Nordland
+assign-labels fylke2015 fylkeslabel2015
+tabulate fylke2015, missing
+
+//legger til bosted 2016, beholder hvis fylke er ikke Nordland eller hvis kommune er Tjeldsund. Sitter da igjen med de som har flyttet fra Nordland i løpet av 2015.
+import ds/BEFOLKNING_KOMMNR_FORMELL 2016-01-01 as bosted2016
+generate fylke2016 = substr(bosted2016, 1, 2)
+generate kommnr16 = substr(bosted2016,1,4)
+tabulate fylke2016
+destring fylke2016
+define-labels fylkeslabel2016 1 Østfold 2 Akershus 3 Oslo 4 Hedmark 5 Oppland 6 Buskerud 7 Vestfold 8 Telemark 9 'Aust Agder' 10 'Vest Agder' 11 Rogaland 12 Hordaland 14 'Sogn og Fjordane' 15 'Møre og Romsdal' 16 'Sør Trøndelag' 17 'Nord Trøndelag' 18 Nordland 19 Troms 20 Finnmark
+assign-labels fylke2016 fylkeslabel2016
+keep if fylke2016 != 18 | kommnr16 == '1852'
+tabulate fylke2016, missing
+
+//legger til fødselsår og genererer alder per 1.1.2015, avgrenser til aldersgruppe 18-50 år, genererer aldersgrupper
+import ds/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder2015 = 2014 - int(faarmnd/100)
+histogram alder2015, freq discrete
+keep if inrange(alder2015,18,50)
+histogram alder2015, freq discrete
+generate aldersgruppe_2015 = 1 if alder2015 >= 18
+replace aldersgruppe_2015 = 2 if alder2015 >= 25
+replace aldersgruppe_2015 = 3 if alder2015 >= 35
+define-labels aldersgrlabel 1 "18-24 år" 2 "25-34 år" 3 "35-50 år"
+assign-labels aldersgruppe_2015 aldersgrlabel
+tabulate aldersgruppe_2015, missing
+
+//legger til bosted i året man fyller 16, beholder hvis Nordland, ekskluderer Tjeldsund kommune. Sitter igjen med personer som mer sannsynlig har vokst opp i Nordland. 
+import ds/NUDB_KOMM_16 as bosted16aar
+generate bostedsfylke16aar = substr(bosted16aar, 1, 2)
+generate bostedkomm16aar = substr(bosted16aar, 1, 4)
+tabulate bostedsfylke16aar, missing
+keep if bostedsfylke16aar == '18'
+drop if bostedkomm16aar == '1852'
+tabulate fylke2015 
+tabulate aldersgruppe_2015
+
+//legger til statuskode 2025, beholder hvis bosatt
+import ds/BEFOLKNING_STATUSKODE 2025-01-01 as regstat25
+tabulate regstat25
+keep if regstat25 == '1'
+
+//aldersfordeling blant utflytterne
+tabulate aldersgruppe_2015, cellpct freq
+histogram alder2015, discrete
+
+//legger til kjønn
+import ds/BEFOLKNING_KJOENN as kjønn
+tabulate kjønn, cellpct freq
+tabulate aldersgruppe_2015 kjønn, rowpct freq
+
+//legger til bosted 2017, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2017-01-01 as bosted2017
+generate fylke2017 = substr(bosted2017, 1, 2)
+generate kommnr17 = substr(bosted2017,1,4)
+generate nordland2017 = 0
+replace nordland2017 = 1 if fylke2017 == '18' & kommnr17 != '1852'
+tabulate fylke2017
+
+//legger til bosted 2018, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2018-01-01 as bosted2018
+generate fylke2018 = substr(bosted2018, 1, 2)
+generate kommnr18 = substr(bosted2018,1,4)
+generate nordland2018 = 0
+replace nordland2018 = 1 if fylke2018 == '18' & kommnr18 != '1852'
+tabulate fylke2018
+
+//legger til bosted 2019, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2019-01-01 as bosted2019
+generate fylke2019 = substr(bosted2019, 1, 2)
+generate kommnr19 = substr(bosted2019,1,4)
+generate nordland2019 = 0
+replace nordland2019 = 1 if fylke2019 == '18' & kommnr19 != '1852'
+tabulate fylke2019
+
+//legger til bosted 2020, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2020-01-01 as bosted2020
+generate fylke2020 = substr(bosted2020, 1, 2)
+generate nordland2020 = 0
+replace nordland2020 = 1 if fylke2020 == '18'
+tabulate fylke2020
+
+//legger til bosted 2021, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2021-01-01 as bosted2021
+generate fylke2021 = substr(bosted2021, 1, 2)
+generate nordland2021 = 0
+replace nordland2021 = 1 if fylke2021 == '18'
+tabulate fylke2021
+
+//legger til bosted 2022, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2022-01-01 as bosted2022
+generate fylke2022 = substr(bosted2022, 1, 2)
+generate nordland2022 = 0
+replace nordland2022 = 1 if fylke2022 == '18'
+tabulate fylke2022
+
+//legger til bosted 2023, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2023-01-01 as bosted2023
+generate fylke2023 = substr(bosted2023, 1, 2)
+generate nordland2023 = 0
+replace nordland2023 = 1 if fylke2023 == '18'
+tabulate fylke2023
+
+//legger til bosted 2024, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2024-01-01 as bosted2024
+generate fylke2024 = substr(bosted2024, 1, 2)
+generate nordland2024 = 0
+replace nordland2024 = 1 if fylke2024 == '18'
+tabulate fylke2024
+tabulate nordland2024, cellpct freq
+
+//legger til bosted 2025, lager dikotom variabel for om personen bor i Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2025-01-01 as bosted2025
+generate fylke2025 = substr(bosted2025, 1, 2)
+generate nordland2025 = 0
+replace nordland2025 = 1 if fylke2025 == '18'
+tabulate fylke2025
+tabulate nordland2025, cellpct freq
+
+//flyttestrømmer mellom Nordland og resten av landet
+sankey fylke2015 fylke2016 nordland2017 nordland2018 nordland2019 nordland2020 nordland2021 nordland2022 nordland2023 nordland2024 nordland2025
+
+tabulate aldersgruppe_2015 nordland2025, rowpct freq
+barchart(percent) nordland2025, over(aldersgruppe_2015) stack
+
+//undersøker om det er forskjell i tilbakeflytting etter kjønn, oppnådd utdanning og arbeidsmakedsstatus
+
+//legger til kjønn
+tabulate kjønn nordland2025, rowpct freq
+
+//legger til utdanningsnivå
+import ds/NUDB_BU 2024-08-01 as utd
+generate utdanningsnivå = substr(utd, 1, 1)
+destring utdanningsnivå
+tabulate utdanningsnivå
+generate utdgr = 1 if utdanningsnivå==2
+replace utdgr = 2 if utdanningsnivå>=3
+replace utdgr = 3 if utdanningsnivå==6
+replace utdgr = 4 if utdanningsnivå >=7
+define-labels utdlabel 1 Ungdomsskole 2 'Videregående, inkl. påbygging' 3 'Uni/Høg kort' 4 'Uni/Høg lang'
+assign-labels utdgr utdlabel
+tabulate utdgr, missing
+tabulate utdgr nordland2025, colpct freq
+barchart(percent) utdgr, over(nordland2025) stack
+barchart(percent) nordland2025, over(utdgr) stack
+
+//legger til arbeidsmarkedsstatus
+import ds/REGSYS_ARB_ARBMARK_STATUS 2024-11-16 as arbeidsmarkedsstatus
+tabulate arbeidsmarkedsstatus, missing
+tabulate arbeidsmarkedsstatus nordland2025, colpct freq
+
+//oppretter variabler for sentralitetsklasse per 1.1.2015 og 202 og genererer variabel for sentraliserende flyttemønster (sammenlikning av sentralitet 2015 og 2025) Hensikt er å finne ut hvor mange av tilbakeflytterne som har bosatt seg i mer sentrale kommuner.
+
+//Sentralitetsklasse i 2015
+clone-variables bosted2015 -> sentralitetsklasse_2015
+destring sentralitetsklasse_2015
+recode sentralitetsklasse_2015 (1804 = 3) (1805 1824 1833 1841 1870 = 4) (1813 1820 1832 1840 1860 1865 1866 1868 = 5)   (1811 1812 1815 1816 1818 1822 1825 1826 1827 1828 1834 1835 1836 1837 1838 1839 1845 1848 1849 1850 1851 1853 1854 1856 1857 1859 1867 1871 1874 = 6) 
+tabulate sentralitetsklasse_2015, missing
+
+//Sentralitetsklasse i 2025
+clone-variables bosted2025 -> sentralitetsklasse_2025
+destring sentralitetsklasse_2025
+recode sentralitetsklasse_2025 (1804 = 3) (1806 1824 1833 1841 1870 = 4) (1813 1820 1832 1840 1860 1865 1866 1868 = 5)   (1811 1812 1815 1816 1818 1822 1825 1826 1827 1828 1834 1835 1836 1837 1838 1839 1845 1848 1850 1851 1853 1854 1856 1857 1859 1867 1871 1874 1875 = 6)
+tabulate sentralitetsklasse_2025 if fylke2025 == '18', missing
+
+//genererer variabel for sentraliserende tilbakeflytting (sammenlikner sentralitetsklasse til bosted 2015 og 2025 blant de som er bosatt i Nordland i 2025)
+generate sentralisering = 1 if sentralitetsklasse_2015>sentralitetsklasse_2025 & fylke2025=='18'
+replace sentralisering = 2 if sentralitetsklasse_2015<sentralitetsklasse_2025 & fylke2025=='18'
+replace sentralisering = 3 if sentralitetsklasse_2015==sentralitetsklasse_2025 & bosted2015!=bosted2025 & fylke2025=='18'
+replace sentralisering = 4 if sentralitetsklasse_2015==sentralitetsklasse_2025 & bosted2015==bosted2025 & fylke2025=='18'
+define-labels sentrlabel 1 "Flyttet til kommune i høyere sentralitetsklasse" 2 "Flyttet til kommune i lavere sentralitetsklasse" 3 "Flyttet til kommune i samme sentralitetsklasse" 4 "Flyttet tilbake til samme kommune som fraflyttingskommunen (samme sentralitetsklasse)"
+assign-labels sentralisering sentrlabel
+tabulate sentralisering, cellpct freq
+piechart sentralisering
+
+//genererer variabel for flyttet tilbake til oppvekstkommune (sammenlikner bosted 2025 og bosted ved 16 år)
+generate oppvekstkommune = 1 if bostedkomm16aar==bosted2025 & fylke2025=='18'
+replace oppvekstkommune = 2 if bostedkomm16aar!=bosted2025 & fylke2025=='18'
+define-labels oppv_komm_label 1 "Bosted 2025 = Bosted 16 år" 2 "Bosted 2025 ≠ Bosted 16 år"
+assign-labels oppvekstkommune oppv_komm_label
+tabulate oppvekstkommune, cellpct freq
+piechart oppvekstkommune
+
+tabulate sentralitetsklasse_2025 oppvekstkommune if fylke2025 == '18', missing
+tabulate sentralitetsklasse_2025 oppvekstkommune if fylke2025 == '18', rowpct
+
+tabulate kjønn oppvekstkommune, rowpct freq
