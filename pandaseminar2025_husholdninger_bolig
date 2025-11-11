@@ -85,21 +85,3 @@ tabulate bosted liten_bolig if husholdningsstørrelse==1 & fylke==18 & sentralit
 tabulate bosted liten_bolig if husholdningsstørrelse==1 & fylke==18 & sentralitetsklasse==4, rowpct
 tabulate bosted liten_bolig if husholdningsstørrelse==1 & fylke==18 & sentralitetsklasse==5, rowpct
 tabulate bosted liten_bolig if husholdningsstørrelse==1 & fylke==18 & sentralitetsklasse==6, rowpct
-
-//legger til byggeår
-import ds/BOFORHOLD_BYGGEAAR 2024-01-01 as byggeår
-histogram byggeår, bin(20)
-histogram byggeår if fylke==18, bin(20)
-generate byggeår_grupper = '1 - Før 1900' if byggeår<1900
-replace byggeår_grupper = '2 - 1901-1940' if inrange(byggeår,1901,1940)
-replace byggeår_grupper = '3 - 1941-1945' if inrange(byggeår,1941,1945)
-replace byggeår_grupper = '4 - 1946-1960' if inrange(byggeår,1946,1960)
-replace byggeår_grupper = '5 - 1961-1980' if inrange(byggeår,1961,1980)
-replace byggeår_grupper = '6 - 1981-2000' if inrange(byggeår,1981,2000)
-replace byggeår_grupper = '7 - 2001-2020' if inrange(byggeår,2001,2020)
-replace byggeår_grupper = '8 - Etter 2020' if byggeår>2020
-tabulate byggeår_grupper, missing
-tabulate byggeår_grupper if fylke==18, missing
-
-tabulate sentralitetsklasse byggeår_grupper, rowpct
-tabulate sentralitetsklasse byggeår_grupper if fylke==18, rowpct
