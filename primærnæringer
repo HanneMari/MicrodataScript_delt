@@ -1,0 +1,74 @@
+require no.ssb.fdb:45 as ds
+create-dataset totalpop
+
+//legger til bosted 2025 og genererer fylke
+import ds/BEFOLKNING_KOMMNR_FORMELL 2025-01-01 as bosted2025
+generate fylke2025 = substr(bosted2025, 1, 2)
+generate kommnr2025 = substr(bosted2025, 1, 4)
+destring fylke2025
+destring kommnr2025
+define-labels fylkeslabel2025 3 Oslo 11 Rogaland 15 'Møre og Romsdal' 18 'Nordland Nordlánnda' 31 Østfold 32 Akershus 33 Buskerud 34 Innlandet 39 Vestfold 40 Telemark 42 Agder 46 Vestland 50 'Trøndelag Trööndelage' 55 'Troms Romsa Tromssa' 56 'Finnmark Finnmárku Finmarkku'
+assign-labels fylke2025 fylkeslabel2025
+tabulate fylke2025
+keep if fylke2025==18
+
+import ds/REGSYS_ARB_YRKE_STYRK08 2024-11-16 as yrke_primær
+generate primærnæring_gruppe = substr(yrke_primær,1,4)
+destring primærnæring_gruppe
+tabulate yrke_primær
+recode primærnæring_gruppe (6111/6130 9211/9214 = 1) (6210 9215 = 2) (6221/6224 9216 = 3)
+define-labels primærtxt 1 Landbruk 2 Skogbruk 3 Havbruk
+assign-labels primærnæring_gruppe primærtxt
+keep if inrange(primærnæring_gruppe,1,3)
+tabulate primærnæring_gruppe
+tabulate yrke_primær
+
+//legger til kjønn
+import ds/BEFOLKNING_KJOENN as kjønn
+tabulate kjønn
+tabulate primærnæring_gruppe kjønn 
+
+//legger til fødselsår og genererer alder per 1.1.2025 (bruker år - 1 for å få samme alder som SSB statbank)
+import ds/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder2025 = 2024 - int(faarmnd/100)
+histogram alder2025, discrete
+keep if inrange(alder2025,15,74)
+//genererer aldersgrupper
+generate aldersgruppe = 1 if alder2025 >= 15
+replace aldersgruppe = 2 if alder2025 >= 35
+replace aldersgruppe = 3 if alder2025 >= 50
+replace aldersgruppe = 4 if alder2025 >= 60
+define-labels aldersgrlabel 1 "15-34 år" 2 "35-49 år" 3 "50-59 år" 4 "60 år eller over"
+assign-labels aldersgruppe aldersgrlabel
+tabulate aldersgruppe
+tabulate primærnæring_gruppe aldersgruppe
+tabulate primærnæring_gruppe aldersgruppe, rowpct
+tabulate primærnæring_gruppe, summarize(alder2025)
+tabulate yrke_primær aldersgruppe
+tabulate yrke_primær aldersgruppe, rowpct
+tabulate yrke_primær, summarize(alder2025)
+
+//legger til utdanningsnivå og genererer utdanningsgrupper
+import ds/NUDB_BU 2024-08-01 as utd
+generate utdnivå = substr(utd, 1, 1)
+destring utdnivå
+define-labels utdlabel 0 'Ingen utdanning' 1 Barneskole 2 Ungdomsskole 3 Videregående 4 'Videregående - avsluttende' 5 'Påbygging til videregående' 6 'UH-utdanning - lavere nivå' 7 'UH-utdanning - høyere nivå' 8 Forskerutdanning
+assign-labels utdnivå utdlabel
+tabulate utdnivå, missing
+generate utdgr = 1 if utdnivå >= 0
+replace utdgr = 2 if utdnivå >= 3
+replace utdgr = 3 if utdnivå >= 6
+replace utdgr = 4 if utdnivå >= 7
+define-labels utdgrlabel 1 'Grunnskole eller ingen utdanning' 2 'Videregående skole, inkl. påbygging' 3 'Uni/Høg kort' 4 'Uni/Høg lang'
+assign-labels utdgr utdgrlabel
+tabulate utdgr, missing
+tabulate primærnæring_gruppe utdgr
+tabulate primærnæring_gruppe utdgr, rowpct
+
+//lager variabel for sentralitetsklasse i 2024
+clone-variables bosted2025 -> sentr25
+destring sentr25
+recode sentr25 (1804 = 3) (1806 1824 1833 1841 1870 = 4) (1813 1820 1832 1840 1860 1865 1866 1868 = 5)   (1811 1812 1815 1816 1818 1822 1825 1826 1827 1828 1834 1835 1836 1837 1838 1839 1845 1848 1850 1851 1853 1854 1856 1857 1859 1867 1871 1874 1875 = 6)
+tabulate sentr25, missing
+tabulate primærnæring_gruppe sentr25, missing
+tabulate primærnæring_gruppe sentr25, rowpct
