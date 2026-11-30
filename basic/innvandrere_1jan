@@ -1,0 +1,197 @@
+require no.ssb.fdb:60 as ds
+create-dataset totalpop
+
+textblock
+Definerer utvalg. Innvandrere bosatt i Nordland per 1. januar.
+endblock
+
+//henter inn statuskode og beholder de med status bosatt
+import ds/BEFOLKNING_STATUSKODE 2026-01-01 as regstat
+tabulate regstat
+keep if regstat == "1"
+
+//legger til bosted og generer fylke, beholder bostedsfylke Nordland
+import ds/BEFOLKNING_KOMMNR_FORMELL 2026-01-01 as bosted
+generate fylke = substr(bosted, 1, 2)
+destring fylke
+keep if fylke == 18
+tabulate fylke
+
+//legger til innvandringskategori, beholder kategori innvandrere
+import ds/BEFOLKNING_INVKAT as innkat
+tabulate innkat
+keep if innkat == 'B'
+tabulate innkat
+
+textblock
+Alder og kjønn
+endblock
+
+//legger til fødselsår og beregner alder, år-1 for å få samme aldersfordeling som ssb statbank
+import ds/BEFOLKNING_FOEDSELS_AAR_MND as faarmnd
+generate alder = 2025 - int(faarmnd/100)
+histogram alder, discrete
+
+//lager aldersgrupper
+generate aldersgruppe = 1 if alder >= 0
+replace aldersgruppe = 2 if alder >= 20
+replace aldersgruppe = 3 if alder >= 35
+replace aldersgruppe = 4 if alder >= 50
+replace aldersgruppe = 5 if alder >= 65
+define-labels aldersgrlabel 1 "0-19 år" 2 "20-34 år" 3 "35-49 år" 4 '50-64 år' 5 '65 år eller over'
+assign-labels aldersgruppe aldersgrlabel
+tabulate aldersgruppe
+
+//legger til kjønn
+import ds/BEFOLKNING_KJOENN as kjønn
+tabulate kjønn
+tabulate kjønn, cellpct
+
+textblock
+Fødeland og verdensdel
+endblock
+
+//legger til fødeland
+import ds/BEFOLKNING_FODELAND as fødeland
+tabulate fødeland
+
+//lager variabel for verdensdel
+clone-variables fødeland -> verdensdel
+destring verdensdel
+recode verdensdel (111 120 138 139 140 148 155 156 159/164 = 2) (101/141 144/158 = 1) (203/393 = 3) (143 404/578 = 4) (612 684 = 5) (601/775 = 6) (802/840 = 7) (980 = 8) (990 = 9)
+define-labels vregion 1 'EU/EØS' 2 'Europeiske land utenom EU' 3 'Afrika' 4 'Asia med Tyrkia' 5 'Nord-Amerika' 6 'Sør- og Mellom-Amerika' 7 'Oseania' 8 'Statsløse' 9 'Uoppgitt'
+assign-labels verdensdel vregion
+tabulate fødeland verdensdel, missing
+tabulate verdensdel, cellpct freq
+
+textblock
+Innvandringsgrunn
+endblock
+
+//legger til innvandringsgrunn
+import ds/BEFOLKNING_INNGRUNN1 as inngrunn
+tabulate inngrunn, missing
+tabulate inngrunn, cellpct
+
+tabulate aldersgruppe inngrunn
+tabulate kjønn inngrunn
+tabulate verdensdel inngrunn
+
+textblock
+Alder ved innvandring
+endblock
+
+//legger til alder ved innvandring og genererer aldersgrupper
+import ds/BEFOLKNING_INNALDER as innalder
+histogram innalder, freq discrete
+generate innaldergr = 1 if innalder < 20
+replace innaldergr = 2 if innalder >= 20
+replace innaldergr = 3 if innalder >= 40
+replace innaldergr = 4 if innalder >= 60
+define-labels innaldergrlabel 1 "< 20 år" 2 "20-39 år " 3 "40-59 år" 4 "60 år eller over" 
+assign-labels innaldergr innaldergrlabel
+tabulate innaldergr
+
+//gjennomsnittsalder ved innvandring
+tabulate verdensdel, summarize(innalder)
+tabulate inngrunn, summarize(innalder)
+
+//innvandringsgrunn og alder ved innvandring
+boxplot innalder, over(inngrunn)
+histogram innalder, by(inngrunn) freq discrete
+
+textblock
+Første oppholdsdato og botid i Norge (beregnet ut fra år for første opphold)
+endblock
+
+//legger til første oppholdsdato og genererer år for første opphold i Norge
+import ds/BEFOLKNING_FORSTDATO as førsteoppholdsdato
+generate førsteoppholdsår = substr(førsteoppholdsdato, 1, 4)
+destring førsteoppholdsår
+
+//genererer variabel for botid + intervaller for botid
+barchart (count) førsteoppholdsår
+generate botid = 2025 - førsteoppholdsår
+barchart (count) botid
+//genererer intervaller for botid
+generate botidint = 1 if botid >= 0
+replace botidint = 2 if botid >= 1
+replace botidint = 3 if botid >= 3
+replace botidint = 4 if botid >= 6
+replace botidint = 5 if botid >= 11
+replace botidint = 6 if botid >= 20
+define-labels botidlabel 1 "< 1 år" 2 "1-2 år " 3 "3-5 år" 4 "6-10 år" 5 "11-20 år" 6 "> 20 år"
+assign-labels botidint botidlabel
+tabulate botidint, cellpct freq missing
+
+//botid og innvandringsgrunn
+tabulate botidint inngrunn, missing
+tabulate inngrunn, summarize(botid) missing
+boxplot botid, over(inngrunn)
+
+//botid og verdensdel
+tabulate botidint verdensdel
+tabulate verdensdel, summarize(botid) 
+boxplot botid, over(verdensdel)
+
+textblock
+Arbeid og utdanning - innvandrere 30-60 år
+endblock
+
+//legger til arbeidsmarkedsstatus
+import ds/REGSYS_ARB_ARBMARK_STATUS 2025-11-16 as arbmarkst
+tabulate arbmarkst, missing
+
+//legger til utdanningsnivå
+import ds/NUDB_BU 2024-08-01 as utd
+generate utdnivå = substr(utd, 1, 1)
+destring utdnivå
+define-labels utdlabel 0 'Ingen utdanning' 1 Barneskole 2 Ungdomsskole 3 Videregående 4 'Videregående - avsluttende' 5 'Påbygging til videregående' 6 'UH-utdanning - lavere nivå' 7 'UH-utdanning - høyere nivå' 8 Forskerutdanning
+assign-labels utdnivå utdlabel
+tabulate utdnivå, missing
+
+//genererer utdanningsgrupper
+generate utdgr = 1 if utdnivå >= 0
+replace utdgr = 2 if utdnivå >= 3
+replace utdgr = 3 if utdnivå >= 6
+replace utdgr = 4 if utdnivå >= 7
+define-labels utdgrlabel 1 'Grunnskole eller ingen utdanning' 2 'Videregående skole, inkl. påbygging' 3 'Uni/Høg kort' 4 'Uni/Høg lang'
+assign-labels utdgr utdgrlabel
+tabulate utdgr, missing
+
+//legger til yrke og genererer yrkesgrupper
+import ds/REGSYS_ARB_YRKE_STYRK08 2025-11-16 as yrke
+generate yrkesgr = substr(yrke, 1, 1)
+destring yrkesgr
+define-labels yrkeslabel 0 'Militære yrker og uoppgitt' 1 Ledere 2 'Akademiske yrker' 3 Høyskoleyrker 4 Kontoryrker 5 'Salgs og serviceyrker' 6 'Bønder fiskere mv' 7 Håndverkere 8 'Prosess og maskinoperatører transportmedarbeidere mv' 9 'Renholdere hjelpearbeidere mv'
+assign-labels yrkesgr yrkeslabel
+tabulate yrkesgr, missing
+
+//avgrenser utvalget - beholder alder 30-60 år
+keep if inrange(alder,30,60)
+tabulate fylke
+
+//arbeidsmarkedsstatus
+tabulate arbmarkst, missing
+tabulate arbmarkst, cellpct
+tabulate arbmarkst kjønn, colpct freq
+tabulate arbmarkst inngrunn, colpct freq
+tabulate arbmarkst botidint, colpct freq
+tabulate arbmarkst verdensdel, colpct freq
+
+//utdanningsnivå
+tabulate utdgr, missing
+tabulate utdgr, cellpct
+tabulate utdgr kjønn, colpct freq
+tabulate utdgr inngrunn, colpct freq
+tabulate utdgr kjønn if inngrunn == 'ARB', colpct
+tabulate utdgr kjønn if inngrunn == 'FLU', colpct
+tabulate utdgr kjønn if inngrunn == 'FAM', colpct
+tabulate utdgr kjønn if inngrunn == 'UTD', colpct
+tabulate utdgr botidint, colpct freq
+tabulate utdgr verdensdel, colpct freq
+
+//yrke
+tabulate yrkesgr, missing
+tabulate yrkesgr, cellpct
+tabulate yrkesgr kjønn, colpct freq
