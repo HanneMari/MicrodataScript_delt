@@ -1,0 +1,211 @@
+require no.ssb.fdb:60 as fdb 
+create-dataset pop
+
+textblock
+Definerer utvalg, bosatte i Nordland 4. kvartal i aldersgruppen 15-29 år.
+Legger til kjønn og variabel for NEET-status
+endblock
+
+//legger til befolkningen i Nordland per 4. kvartal 2024
+import fdb/ARBSTATUS_PERS_KOMM_NR 2024-11-30  as bosted
+generate fylke = substr(bosted,1,2)
+generate kommnr = substr(bosted,1,4)
+keep if fylke=='18'
+tabulate fylke
+
+//legger til fødselsår, beholder personer 15-29 år og genererer aldersgrupper
+import fdb/ARBSTATUS_PERS_ALDER 2024-11-16 as alder
+keep if inrange(alder,15,29)
+generate aldersgruppe = 1 if alder >= 15
+replace aldersgruppe = 2 if alder >= 20
+replace aldersgruppe = 3 if alder >= 25
+define-labels aldersgrlabel 1 "15-19 år" 2 "20-24 år" 3 "25-29 år" 
+assign-labels aldersgruppe aldersgrlabel
+tabulate aldersgruppe, missing
+
+//legger til kjønn
+import fdb/BEFOLKNING_KJOENN as kjønn
+tabulate kjønn, missing
+
+//legger til neet-status
+import fdb/ARBSTATUS_PERS_NEET 2024-11-16 as neet
+tabulate neet, missing
+
+textblock
+NEET-status etter alder og kjønn
+endblock
+
+//totalt
+tabulate neet, cellpct freq
+
+//etter aldersgruppe
+tabulate aldersgruppe neet 
+tabulate aldersgruppe neet, rowpct
+tabulate aldersgruppe neet, colpct
+
+//etter kjønn
+tabulate kjønn neet
+tabulate kjønn neet, rowpct
+tabulate kjønn neet, colpct
+
+//etter alder og kjønn
+tabulate aldersgruppe neet kjønn, rowpct
+
+textblock
+Hvor mange NEET er uføretrygdet?
+endblock
+
+//legger til varig ufør
+import fdb/ARBSTATUS_AKT_VARIGUF 2024-11-30 as varigufør24
+tabulate varigufør24, missing
+
+//etter uføregrad 
+tabulate varigufør24 neet 
+tabulate varigufør24 neet, colpct
+
+textblock
+NEET-status etter resultater ved avsluttet grunnskole
+endblock
+
+//legger til grunnskolepoeng og genererer grupper
+//kun personer som har karakter i minst 8 av 11 fag får grunnskolepoeng
+import fdb/NUDB_KURS_GRPOENG as gpoeng
+histogram gpoeng
+generate grunnpoeng = '0 eller manglende opplysninger'
+replace grunnpoeng = '1-10' if gpoeng > 1
+replace grunnpoeng = '10-20' if gpoeng > 10
+replace grunnpoeng = '20-30' if gpoeng > 20
+replace grunnpoeng = '30-40' if gpoeng > 30
+replace grunnpoeng = '40-50' if gpoeng > 40
+replace grunnpoeng = 'Over 50' if gpoeng > 50
+tabulate grunnpoeng, missing
+summarize gpoeng
+
+//etter grunnskolepoeng
+tabulate grunnpoeng neet
+tabulate grunnpoeng neet, colpct
+tabulate neet, summarize(gpoeng) 
+boxplot gpoeng, over(neet) horizontal 
+
+textblock
+NEET-status etter oppnådd utdanning (fullført vgs)
+endblock
+
+//legger til utdanningsnivå og genererer utdanningsgrupper
+import fdb/NUDB_BU 2024-08-01 as utd24
+generate utdnivå24 = substr(utd24,1,1)
+destring utdnivå24
+tabulate utdnivå24, missing
+generate utdgr24 = 0
+replace utdgr24 = 1 if utdnivå24 >= 0
+replace utdgr24 = 2 if utdnivå24 >= 3 & utdnivå24 <= 8
+define-labels utdgr24label 0 'Uoppgitt utdanning' 1 'Grunnskole eller ingen utdanning' 2 'Videregående skole eller høyere utdanning'
+assign-labels utdgr24 utdgr24label
+tabulate utdgr24, missing
+
+//etter oppnådd utdanning, personer >=20 år
+tabulate utdgr24 neet if alder>=20
+tabulate utdgr24 neet if alder>=20, rowpct
+
+textblock
+NEET-status etter foreldrenes høyeste utdanning
+endblock
+
+//legger til foreldrenes høyeste utdanning og genererer variabel for utdanningsnivå. Ekskluderer personer med foreldre med uoppgitt utdanning. 
+import fdb/NUDB_SOSBAK as sosbak
+tabulate sosbak, cellpct freq missing
+destring sosbak
+generate foreldrenes_utd = 1 if sosbak==4
+replace foreldrenes_utd = 2 if sosbak==3
+replace foreldrenes_utd = 3 if sosbak==2
+replace foreldrenes_utd = 4 if sosbak==1
+define-labels sosbaktxt 1 'Grunnskole, ingen eller uoppgitt utdanning' 2  'Videregående skole, inkl. påbygging' 3 'Uni/Høg kort' 4 'Uni/Høg lang'
+assign-labels foreldrenes_utd sosbaktxt
+tabulate foreldrenes_utd, missing
+
+//etter foreldrenes utdanningsnivå
+tabulate foreldrenes_utd neet 
+tabulate foreldrenes_utd neet, rowpct
+tabulate foreldrenes_utd neet, colpct 
+
+textblock
+NEET blant innvandrere
+endblock
+
+//legger til innvandringskategori og lager grupper for innvandringskategori
+import fdb/BEFOLKNING_INVKAT as innkat
+tabulate innkat
+generate innvandringskategori = 0
+replace innvandringskategori = 1 if innkat == 'B' 
+define-labels innvandringskategoritxt 1 'Innvandrere' 0 'Øvrig befolkning, inkl. norskfødte med innvandrerforeldre'
+assign-labels innvandringskategori innvandringskategoritxt
+tabulate innvandringskategori, missing
+
+//etter innvandringskategori
+tabulate innvandringskategori neet
+tabulate innvandringskategori neet, rowpct
+tabulate innvandringskategori neet, colpct
+tabulate aldersgruppe neet innvandringskategori, rowpct
+tabulate kjønn neet innvandringskategori, rowpct
+
+//legger til innvandringsgrunn og lager grupper av innvandrere etter grunn
+import fdb/BEFOLKNING_INNGRUNN1 as inngrunn
+tabulate inngrunn, missing
+generate inngrunn_gr = 5 if inngrunn=='UKJ' |  inngrunn=='ANN'
+replace inngrunn_gr = 4 if inngrunn=='UTD'
+replace inngrunn_gr = 3 if inngrunn=='FLU'
+replace inngrunn_gr = 2 if inngrunn=='FAM'
+replace inngrunn_gr = 1 if inngrunn=='ARB'
+define-labels inngrunngrlabel 1 Arbeid 2 Familie 3 Flukt 4 Utdanning 5 'Annet/ukjent'
+assign-labels inngrunn_gr inngrunngrlabel
+tabulate inngrunn_gr
+
+//etter innvandringsgrunn
+tabulate inngrunn_gr neet 
+tabulate inngrunn_gr neet, rowpct
+tabulate inngrunn_gr neet, colpct
+
+//legger til første oppholdsdato og genererer år for første opphold i Norge
+import fdb/BEFOLKNING_FORSTDATO as førsteoppholdsdato
+generate førsteoppholdsår = substr(førsteoppholdsdato, 1, 4)
+destring førsteoppholdsår
+
+//genererer variabel for botid + intervaller for botid
+barchart (count) førsteoppholdsår
+generate botid = 2024 - førsteoppholdsår
+barchart (count) botid
+//genererer intervaller for botid
+generate botidint = 1 if botid >= 0
+replace botidint = 2 if botid >= 1
+replace botidint = 3 if botid >= 3
+replace botidint = 4 if botid >= 6
+replace botidint = 5 if botid >= 11
+replace botidint = 6 if botid >= 20
+define-labels botidlabel 1 "< 1 år" 2 "1-2 år " 3 "3-5 år" 4 "6-10 år" 5 "11-20 år" 6 "> 20 år"
+assign-labels botidint botidlabel
+tabulate botidint if innvandringskategori==1, cellpct freq missing
+
+//etter botid
+tabulate botidint neet
+tabulate botidint neet
+tabulate botidint neet, rowpct
+tabulate botidint neet, colpct
+histogram botid if neet=="1", discrete
+
+textblock
+NEET BLANT FLYKTNINGER FRA UKRAINA
+endblock
+
+//finner hvor mange av de som er utenfor som er flyktninger fra Ukraina etter Russlands innvasjon i 2022. Ukraina=148, år for første opphold 2022-2024
+
+//legger til fødeland
+import fdb/BEFOLKNING_FODELAND as fødeland
+tabulate fylke if fødeland=='148'
+tabulate fylke if fødeland=='148' & førsteoppholdsår>=2022
+tabulate førsteoppholdsår if fødeland=='148' & førsteoppholdsår>=2022, cellpct freq
+tabulate kjønn if fødeland=='148' & førsteoppholdsår>=2022, cellpct freq
+tabulate aldersgruppe if fødeland=='148' & førsteoppholdsår>=2022, cellpct freq
+
+//NEET-status
+tabulate neet if fødeland=='148' & førsteoppholdsår>=2022, cellpct freq
+tabulate førsteoppholdsår neet if fødeland=='148' & førsteoppholdsår>=2022, rowpct freq
